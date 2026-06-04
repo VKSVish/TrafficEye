@@ -31,3 +31,13 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Large files and logs
+jdk-17-installer.msi
+*.zip
+*.log
+build_log.txt
+
+# Uploads
+uploads/
+

@@ -12,6 +12,7 @@ import com.trafficeye.repository.VehicleRepository;
 import com.trafficeye.service.FileStorageService;
 import java.time.LocalDateTime;
 import java.io.IOException;
+import java.util.Map;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
@@ -29,6 +30,22 @@ public class ViolationController {
     @PostMapping
     @PreAuthorize("hasRole('OFFICER') or hasRole('ADMIN')")
     public ResponseEntity<?> addViolation(@RequestBody Violation violation) {
+
+        if (violation.getVehicle() != null) {
+            String plate = violation.getVehicle().getLicensePlate();
+            Vehicle v = vehicleRepository.findByLicensePlate(plate)
+                    .orElseGet(() -> vehicleRepository.save(violation.getVehicle()));
+            violation.setVehicle(v);
+        }
+
+        violation.setTimestamp(LocalDateTime.now());
+        violation.setStatus("PENDING");
+        Violation saved = violationRepository.save(violation);
+        return ResponseEntity.ok(saved);
+    }
+
+    @PostMapping("/auto")
+    public ResponseEntity<?> addAutoViolation(@RequestBody Violation violation) {
 
         if (violation.getVehicle() != null) {
             String plate = violation.getVehicle().getLicensePlate();
@@ -61,5 +78,15 @@ public class ViolationController {
     @GetMapping
     public Iterable<Violation> getAllViolations() {
         return violationRepository.findAll();
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('OFFICER') or hasRole('ADMIN')")
+    public ResponseEntity<?> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        return violationRepository.findById(id).map(violation -> {
+            violation.setStatus(payload.get("status"));
+            violationRepository.save(violation);
+            return ResponseEntity.ok(violation);
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

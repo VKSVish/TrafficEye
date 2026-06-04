@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrafficEye — Register</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body>
+  <main class="auth-container">
+    <section class="auth-card">
+      <h1>Register</h1>
+      <form id="registerForm" onsubmit="handleRegisterSubmit(event)">
+        <label for="regBadge">Badge Number</label>
+        <input id="regBadge" name="badge" type="text" placeholder="Badge number" required />
+
+        <label for="regName">Full Name</label>
+        <input id="regName" name="name" type="text" placeholder="Full name" required />
+
+        <label for="regRank">Rank</label>
+        <input id="regRank" name="rank" type="text" placeholder="e.g. Officer, Detective, Captain" required />
+
+        <label for="regRole">Role</label>
+        <select id="regRole" name="role" required>
+          <option value="">Select a role</option>
+          <option value="ROLE_OFFICER">Officer</option>
+          <option value="ROLE_ADMIN">Admin</option>
+        </select>
+
+        <label for="regPassword">Password</label>
+        <input id="regPassword" name="password" type="password" placeholder="Password" required />
+
+        <button type="submit" class="btn primary">Create Account</button>
+      </form>
+
+      <p>Already have an account? <a href="login.html">Login</a></p>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    function handleRegisterSubmit(event) {
+      event.preventDefault();
+      const badge = document.getElementById('regBadge').value.trim();
+      const name = document.getElementById('regName').value.trim();
+      const rank = document.getElementById('regRank').value.trim();
+      const role = document.getElementById('regRole').value.trim();
+      const password = document.getElementById('regPassword').value.trim();
+
+      if (!badge || !name || !rank || !role || !password) {
+        alert('Please fill all fields');
+        return;
+      }
+
+      fetch('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ badgeNumber: badge, name, rank, role, password })
+      })
+      .then(res => {
+        if (!res.ok) return res.json().then(err => Promise.reject(err));
+        return res.json();
+      })
+      .then(data => {
+        alert('Registration successful! Please login.');
+        window.location.href = 'login.html';
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Registration failed: ' + (err.message || JSON.stringify(err)));
+      });
+    }
+  </script>
+  <script src="ui.js"></script>
+</body>
+</html>

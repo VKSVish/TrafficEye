@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrafficEye — Crimes Management</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ui.css" />
+  <style>
+    /* Global Resets and Basics */
+    body { background-color: #f4f7fb; overflow-x: hidden; }
+    .main-content { margin-left: 220px; padding: 30px; min-height: 100vh; }
+    
+    /* Sidebar */
+    .sidebar { position: fixed; left: 0; top: 60px; width: 220px; height: calc(100vh - 60px); background: linear-gradient(180deg, #1e293b, #0f172a); padding-top: 20px; z-index: 100; }
+    .sidebar ul { list-style: none; padding: 0; margin: 0; }
+    .sidebar li { padding: 12px 18px; }
+    .sidebar a { color: #94a3b8; text-decoration: none; display: block; border-radius: 8px; padding: 10px 12px; transition: all 0.3s; font-weight: 500;}
+    .sidebar a:hover { background: rgba(255, 255, 255, 0.05); color: #fff; transform: translateX(5px); }
+    .sidebar a.active { background: #3b82f6; color: #fff; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);}
+    
+    /* Animations */
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideInLeft { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+    
+    .stagger-1 { animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .stagger-2 { animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards; opacity: 0; }
+    .stagger-3 { animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards; opacity: 0; }
+
+    /* Top Summaries */
+    .dashboard-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; }
+    .dashboard-header h1 { margin: 0; font-size: 2.5rem; color: #0f172a; font-weight: 800; letter-spacing: -0.5px;}
+    
+    .summaries { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 40px; }
+    .stat-card { background: #ffffff; border-radius: 20px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); display: flex; align-items: center; justify-content: space-between; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .stat-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0,0,0,0.08); }
+    .stat-icon { width: 60px; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+    .stat-icon.total { background: #eff6ff; color: #3b82f6; }
+    .stat-icon.active { background: #fffbeb; color: #f59e0b; }
+    .stat-icon.resolved { background: #f0fdf4; color: #10b981; }
+    .stat-details h3 { margin: 0; font-size: 2.8rem; font-weight: 900; color: #0f172a; line-height: 1; }
+    .stat-details p { margin: 5px 0 0; color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px;}
+
+    /* Split Layout */
+    .split-layout { display: grid; grid-template-columns: 400px 1fr; gap: 40px; align-items: start; }
+    @media (max-width: 1200px) { .split-layout { grid-template-columns: 1fr; } }
+
+    /* Animated Form UI (Glassmorphism) */
+    .form-glass-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.8); border-radius: 24px; padding: 35px; box-shadow: 0 20px 40px rgba(0,0,0,0.04); position: relative; overflow: hidden;}
+    .form-glass-card::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(59,130,246,0.05) 0%, transparent 60%); z-index: -1; pointer-events: none;}
+    .form-glass-card h2 { margin-top: 0; color: #0f172a; font-size: 1.8rem; font-weight: 800; margin-bottom: 25px; display: flex; align-items: center; gap: 10px;}
+    
+    .floating-group { position: relative; margin-bottom: 25px; }
+    .floating-group .icon { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 1.2rem; color: #94a3b8; transition: 0.3s; z-index: 2;}
+    .floating-input { width: 100%; padding: 18px 18px 18px 50px; background: rgba(255,255,255,0.9); border: 2px solid #e2e8f0; border-radius: 14px; font-size: 1rem; color: #0f172a; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); outline: none; font-weight: 500;}
+    .floating-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59,130,246,0.1); background: #fff;}
+    .floating-input:focus ~ .icon { color: #3b82f6; transform: translateY(-50%) scale(1.1); }
+    .floating-label { position: absolute; left: 50px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: 500; transition: 0.3s; pointer-events: none; }
+    .floating-input:focus ~ .floating-label, .floating-input:not(:placeholder-shown) ~ .floating-label { top: -10px; left: 15px; font-size: 0.75rem; background: #fff; padding: 0 8px; color: #3b82f6; font-weight: 700; border-radius: 4px;}
+    
+    select.floating-input { appearance: none; cursor: pointer; }
+    
+    /* Button with Ripple */
+    .btn-animated { position: relative; overflow: hidden; background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; padding: 18px; width: 100%; border-radius: 14px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.3s; box-shadow: 0 10px 20px rgba(37,99,235,0.3); display: flex; align-items: center; justify-content: center; gap: 10px;}
+    .btn-animated:hover { transform: translateY(-3px); box-shadow: 0 15px 25px rgba(37,99,235,0.4); }
+    .btn-animated .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.4); transform: scale(0); animation: ripple 0.6s linear; pointer-events: none;}
+
+    /* List & Filters */
+    .filters-bar { display: flex; gap: 15px; margin-bottom: 25px; }
+    .search-bar { flex: 1; position: relative; }
+    .search-bar input { width: 100%; padding: 16px 20px 16px 50px; border-radius: 16px; border: none; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.03); font-size: 1rem; outline: none; transition: 0.3s;}
+    .search-bar input:focus { box-shadow: 0 4px 20px rgba(59,130,246,0.15); }
+    .search-bar span { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); font-size: 1.2rem; color: #94a3b8;}
+    
+    .filter-btn { padding: 0 25px; border-radius: 16px; border: none; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.03); font-size: 1rem; font-weight: 600; color: #64748b; cursor: pointer; outline: none; transition: 0.3s; appearance: none;}
+    .filter-btn:focus { box-shadow: 0 4px 20px rgba(59,130,246,0.15); }
+
+    /* Crime Cards */
+    .crimes-grid { display: flex; flex-direction: column; gap: 20px; padding-bottom: 40px;}
+    .crime-card { background: #fff; border-radius: 20px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); display: grid; grid-template-columns: 60px 1fr auto; gap: 20px; align-items: center; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative; overflow: hidden;}
+    .crime-card:hover { transform: scale(1.02) translateY(-5px); box-shadow: 0 15px 35px rgba(0,0,0,0.08); z-index: 10;}
+    
+    /* Smart UI Highlights */
+    .crime-card.serious { border: 2px solid rgba(239, 68, 68, 0.3); box-shadow: 0 4px 20px rgba(239, 68, 68, 0.1); }
+    .crime-card.serious:hover { box-shadow: 0 15px 35px rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.6);}
+    .crime-card.serious::before { content: 'SERIOUS INCIDENT'; position: absolute; top: 15px; right: -30px; background: #ef4444; color: #fff; font-size: 0.6rem; font-weight: bold; padding: 5px 30px; transform: rotate(45deg); letter-spacing: 1px;}
+    
+    .c-icon { width: 60px; height: 60px; background: #f8fafc; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+    
+    .c-details { display: flex; flex-direction: column; gap: 5px; }
+    .c-header { display: flex; align-items: baseline; gap: 15px; }
+    .c-plate { font-size: 1.4rem; font-weight: 900; color: #0f172a; letter-spacing: 1px; }
+    .c-type { background: #f1f5f9; color: #475569; padding: 4px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;}
+    .crime-card.serious .c-type { background: #fef2f2; color: #ef4444; }
+    
+    .c-meta { display: flex; gap: 20px; font-size: 0.9rem; color: #64748b; font-weight: 500; margin-top: 5px;}
+    .c-meta span { display: flex; align-items: center; gap: 5px; }
+    .c-desc { color: #475569; font-size: 0.95rem; margin-top: 5px; line-height: 1.5; }
+
+    /* Animated Status Badges */
+    .badge-select { appearance: none; padding: 10px 20px; border-radius: 12px; font-size: 0.9rem; font-weight: 800; border: none; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: all 0.4s ease; text-align: center; outline: none; }
+    .badge-select:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+    .badge-Pending { background: #fffbeb; color: #f59e0b; border: 2px solid #fde68a; }
+    .badge-Investigating { background: #eff6ff; color: #3b82f6; border: 2px solid #bfdbfe; }
+    .badge-Resolved { background: #f0fdf4; color: #10b981; border: 2px solid #bbf7d0; }
+    
+    /* New Card Animation Class */
+    .new-card-anim { animation: slideInLeft 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+  </style>
+</head>
+
+<body>
+  <nav class="topbar">
+    <div class="brand">🚔 TrafficEye</div>
+    <div class="nav-actions">
+      <span id="userBadge" style="color: #0f172a; font-weight: 600;"></span>
+      <button class="btn" onclick="logout()" style="background: transparent; color: #0f172a; border: 2px solid #0f172a; border-radius: 10px; font-weight: 600;">Logout</button>
+    </div>
+  </nav>
+
+  <aside class="sidebar">
+    <ul>
+      <li><a href="dashboard.html">📊 Dashboard</a></li>
+      <li><a href="vehicles.html">🚗 Vehicles</a></li>
+      <li><a href="violations.html">⚠️ Violations</a></li>
+      <li><a href="crimes.html" class="active">🚨 Crimes Tracker</a></li>
+      <li><a href="reports.html">📋 Reports</a></li>
+    </ul>
+  </aside>
+
+  <main class="main-content">
+    <div class="dashboard-header stagger-1">
+      <div>
+        <h1>Crimes Tracker</h1>
+      </div>
+    </div>
+
+    <!-- Animated Summary Cards -->
+    <div class="summaries stagger-1">
+      <div class="stat-card">
+        <div class="stat-details">
+          <h3 id="statTotal">0</h3>
+          <p>Total Crimes Logged</p>
+        </div>
+        <div class="stat-icon total">📂</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-details">
+          <h3 id="statActive">0</h3>
+          <p>Active Investigations</p>
+        </div>
+        <div class="stat-icon active">🔍</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-details">
+          <h3 id="statResolved">0</h3>
+          <p>Resolved Cases</p>
+        </div>
+        <div class="stat-icon resolved">✅</div>
+      </div>
+    </div>
+
+    <div class="split-layout">
+      <!-- Left: Animated Form UI -->
+      <div class="stagger-2">
+        <div class="form-glass-card">
+          <h2><span>📝</span> Report Crime</h2>
+          <form id="addCrimeForm" onsubmit="addCrime(event)">
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 25px;">
+              <div class="floating-group" style="flex: 1; margin-bottom: 0;">
+                <input type="text" id="crimeVehicleNumber" class="floating-input" placeholder=" " required />
+                <label class="floating-label">Vehicle Registration</label>
+                <span class="icon">🚗</span>
+              </div>
+              <button type="button" onclick="openAnprModal('crimeVehicleNumber')" style="background: rgba(255,255,255,0.9); color: #3b82f6; border: 2px solid #e2e8f0; border-radius: 14px; padding: 0 15px; cursor: pointer; font-weight: bold; transition: 0.3s; display: flex; align-items: center; gap: 5px; height: 56px;"><span style="font-size: 1.2rem;">🔍</span> AI Scan</button>
+            </div>
+
+            <div class="floating-group">
+              <select id="crimeType" class="floating-input" required>
+                <option value="Theft">Theft</option>
+                <option value="Hit & Run">Hit & Run</option>
+                <option value="Illegal Parking">Illegal Parking</option>
+                <option value="Smuggling">Smuggling</option>
+                <option value="Other">Other</option>
+              </select>
+              <span class="icon">🚨</span>
+            </div>
+
+            <div class="floating-group">
+              <input type="text" id="crimeLocation" class="floating-input" placeholder=" " required />
+              <label class="floating-label">Incident Location</label>
+              <span class="icon">📍</span>
+            </div>
+
+            <div class="floating-group">
+              <input type="text" id="crimeDescription" class="floating-input" placeholder=" " required />
+              <label class="floating-label">Brief Description</label>
+              <span class="icon">📝</span>
+            </div>
+
+            <div class="floating-group">
+              <input type="text" id="crimeCapturedBy" class="floating-input" placeholder=" " />
+              <label class="floating-label">Captured By (Camera ID)</label>
+              <span class="icon">🎥</span>
+            </div>
+
+            <div class="floating-group" style="display: none;">
+              <select id="crimeStatus" class="floating-input" required>
+                <option value="Pending" selected>Pending</option>
+              </select>
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn-animated">
+              <span>Submit Report</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right: Search & Cards -->
+      <div class="stagger-3">
+        <div class="filters-bar">
+          <div class="search-bar">
+            <span>🔍</span>
+            <input type="text" id="searchCrime" placeholder="Search by vehicle, type, or location..." oninput="applyFilters()" />
+          </div>
+          <select id="filterStatus" class="filter-btn" onchange="applyFilters()">
+            <option value="All">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Investigating">Investigating</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+        </div>
+
+        <div id="crimesGrid" class="crimes-grid">
+          <div style="text-align: center; padding: 40px; color: #94a3b8; font-weight: 500;">Loading database...</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    let allCrimes = [];
+
+    const token = localStorage.getItem('trafficeye_token');
+    if (!token) window.location.href = '/login.html';
+    
+    document.addEventListener('DOMContentLoaded', () => {
+      const user = localStorage.getItem('trafficeye_user');
+      if (user) document.getElementById('userBadge').textContent = user;
+      
+      // Setup Ripple Effect on button
+      const btn = document.querySelector('.btn-animated');
+      btn.addEventListener('click', function(e) {
+        const x = e.clientX - e.target.getBoundingClientRect().left;
+        const y = e.clientY - e.target.getBoundingClientRect().top;
+        const ripples = document.createElement('span');
+        ripples.style.left = x + 'px';
+        ripples.style.top = y + 'px';
+        ripples.classList.add('ripple');
+        this.appendChild(ripples);
+        setTimeout(() => ripples.remove(), 600);
+      });
+
+      loadCrimes();
+    });
+
+    function logout() {
+      localStorage.removeItem('trafficeye_token');
+      localStorage.removeItem('trafficeye_user');
+      window.location.href = '/login.html';
+    }
+
+    // Number Counter Animation
+    function animateValue(id, start, end, duration) {
+      const obj = document.getElementById(id);
+      let startTimestamp = null;
+      const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        obj.innerHTML = Math.floor(progress * (end - start) + start);
+        if (progress < 1) {
+          window.requestAnimationFrame(step);
+        }
+      };
+      window.requestAnimationFrame(step);
+    }
+    
+    async function addCrime(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.innerHTML = `<span>⏳ Processing...</span>`;
+      
+      const payload = {
+        vehicleNumber: document.getElementById('crimeVehicleNumber').value,
+        crimeType: document.getElementById('crimeType').value,
+        description: document.getElementById('crimeDescription').value,
+        location: document.getElementById('crimeLocation').value,
+        capturedBy: document.getElementById('crimeCapturedBy').value,
+        status: 'Pending',
+        dateTime: new Date().toISOString()
+      };
+      
+      try {
+        const res = await fetch('/crime', {
+          method: 'POST',
+          headers: { 
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+        if(res.ok) {
+          document.getElementById('addCrimeForm').reset();
+          await loadCrimes(true); // pass true to indicate a new item was added (trigger animation)
+        } else {
+          alert('Failed to add crime');
+        }
+      } catch(e) {
+        console.error(e);
+        alert('Error adding crime');
+      } finally {
+        submitBtn.innerHTML = `<span>Submit Report</span>`;
+      }
+    }
+
+    async function loadCrimes(isNewAdded = false) {
+      try {
+        const res = await fetch('/crime', { headers: { 'Authorization': 'Bearer ' + token } });
+        if (!res.ok) throw new Error('Failed to load');
+        allCrimes = await res.json();
+        
+        // Animated Summaries
+        const total = allCrimes.length;
+        const active = allCrimes.filter(c => c.status === 'Pending' || c.status === 'Investigating').length;
+        const resolved = allCrimes.filter(c => c.status === 'Resolved').length;
+        
+        animateValue("statTotal", 0, total, 1000);
+        animateValue("statActive", 0, active, 1000);
+        animateValue("statResolved", 0, resolved, 1000);
+
+        applyFilters(isNewAdded);
+      } catch (e) {
+        console.error(e);
+        document.getElementById('crimesGrid').innerHTML = '<div style="color:#ef4444;text-align:center;">Error loading database</div>';
+      }
+    }
+
+    function applyFilters(isNewAdded = false) {
+      const q = document.getElementById('searchCrime').value.trim().toLowerCase();
+      const status = document.getElementById('filterStatus').value;
+
+      const filtered = allCrimes.filter(c => {
+        const matchSearch = (c.vehicleNumber || '').toLowerCase().includes(q) 
+                         || (c.description || '').toLowerCase().includes(q)
+                         || (c.crimeType || '').toLowerCase().includes(q)
+                         || (c.location || '').toLowerCase().includes(q);
+        const matchStatus = status === 'All' || c.status === status;
+        return matchSearch && matchStatus;
+      });
+
+      renderCards(filtered.reverse(), isNewAdded); 
+    }
+
+    function renderCards(list, isNewAdded) {
+      const grid = document.getElementById('crimesGrid');
+      if (list.length === 0) {
+        grid.innerHTML = '<div style="padding: 40px; color: #94a3b8; text-align: center; background:#fff; border-radius:16px;">No cases match your filters.</div>';
+        return;
+      }
+
+      const iconMap = {
+        'Theft': '🥷',
+        'Hit & Run': '💥',
+        'Illegal Parking': '🅿️',
+        'Smuggling': '📦',
+        'Other': '⚠️'
+      };
+
+      const html = list.map((c, index) => {
+        const isSerious = c.crimeType === 'Theft' || c.crimeType === 'Hit & Run' || c.crimeType === 'Smuggling';
+        const icon = iconMap[c.crimeType] || '🚨';
+        const dateStr = c.dateTime ? new Date(c.dateTime).toLocaleString() : 'Unknown Time';
+        const statusVal = c.status || 'Pending';
+        
+        // Add animation class to the first card if a new one was just added
+        const animClass = (isNewAdded && index === 0) ? 'new-card-anim' : '';
+
+        return `
+          <div class="crime-card ${isSerious ? 'serious' : ''} ${animClass}" title="${c.description || 'No detailed description'}">
+            <div class="c-icon">${icon}</div>
+            
+            <div class="c-details">
+              <div class="c-header">
+                <span class="c-plate">${c.vehicleNumber || 'Unknown Vehicle'}</span>
+                <span class="c-type">${c.crimeType || 'Unspecified'}</span>
+              </div>
+              <div class="c-meta">
+                <span>📍 ${c.location || 'Unknown Location'}</span>
+                <span>🕒 ${dateStr}</span>
+                ${c.capturedBy ? `<span>🎥 ${c.capturedBy}</span>` : ''}
+              </div>
+              <div class="c-desc">${c.description || ''}</div>
+            </div>
+
+            <div class="c-status">
+              <select class="badge-select badge-${statusVal}" onchange="updateStatus(${c.id}, this.value, this)">
+                <option value="Pending" ${statusVal === 'Pending' ? 'selected' : ''}>Pending</option>
+                <option value="Investigating" ${statusVal === 'Investigating' ? 'selected' : ''}>Investigating</option>
+                <option value="Resolved" ${statusVal === 'Resolved' ? 'selected' : ''}>Resolved</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+      
+      grid.innerHTML = html;
+    }
+
+    async function updateStatus(id, newStatus, selectEl) {
+      try {
+        const res = await fetch('/crime/' + id + '/status', {
+          method: 'PUT',
+          headers: { 
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ status: newStatus })
+        });
+        if(res.ok) {
+          // Smooth color transition
+          selectEl.className = `badge-select badge-${newStatus}`;
+          
+          // Re-calculate active/resolved summaries silently
+          const crime = allCrimes.find(c => c.id === id);
+          if(crime) crime.status = newStatus;
+          
+          const active = allCrimes.filter(c => c.status === 'Pending' || c.status === 'Investigating').length;
+          const resolved = allCrimes.filter(c => c.status === 'Resolved').length;
+          document.getElementById('statActive').innerHTML = active;
+          document.getElementById('statResolved').innerHTML = resolved;
+
+        } else {
+          alert('Failed to update status');
+          loadCrimes(); 
+        }
+      } catch(e) {
+        console.error(e);
+        alert('Error updating status');
+        loadCrimes();
+      }
+    }
+  </script>
+  <!-- Tesseract.js OCR library -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- ANPR AI Modal -->
+  <div id="anprModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15,23,42,0.8); z-index: 9999; backdrop-filter: blur(5px); justify-content: center; align-items: center;">
+    <div style="background: #fff; width: 90%; max-width: 520px; border-radius: 20px; padding: 30px; box-shadow: 0 25px 50px rgba(0,0,0,0.25); position: relative; text-align: center;">
+      <span onclick="closeAnprModal()" style="position: absolute; right: 20px; top: 20px; cursor: pointer; font-size: 1.5rem; color: #94a3b8;">&times;</span>
+      <h2 style="margin-top: 0; color: #0f172a; font-size: 1.5rem;">🔍 AI Number Plate Scanner</h2>
+      <p style="color: #64748b; font-size: 0.9rem; margin-bottom: 25px;">Upload an image of the vehicle/plate and the AI will read the number plate for you.</p>
+
+      <!-- Upload Area -->
+      <div id="uploadArea" style="border: 2px dashed #cbd5e1; border-radius: 15px; padding: 40px 20px; background: #f8fafc; cursor: pointer; transition: 0.3s;" onclick="document.getElementById('anprFile').click()">
+        <div style="font-size: 3rem; margin-bottom: 10px;">📸</div>
+        <div style="color: #3b82f6; font-weight: bold; font-size: 1.1rem;">Click to upload image</div>
+        <div style="color: #94a3b8; font-size: 0.8rem; margin-top: 5px;">JPG, PNG, WEBP supported</div>
+        <input type="file" id="anprFile" style="display: none;" accept="image/*" onchange="startAnprScan()">
+      </div>
+
+      <!-- Image Preview -->
+      <div id="previewArea" style="display: none; margin-top: 15px;">
+        <img id="anprPreview" style="max-width: 100%; max-height: 200px; border-radius: 10px; border: 2px solid #e2e8f0;" />
+      </div>
+
+      <!-- Scanning Progress -->
+      <div id="scanningArea" style="display: none; padding: 20px 0;">
+        <div style="width: 56px; height: 56px; border: 4px solid #e2e8f0; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px;"></div>
+        <h3 style="color: #0f172a; margin: 0 0 5px;">Scanning with Tesseract OCR...</h3>
+        <div id="ocrProgress" style="color: #64748b; font-size: 0.85rem; margin-top: 5px;">Initializing...</div>
+        <div style="background: #e2e8f0; border-radius: 8px; margin-top: 12px; height: 6px; overflow: hidden;">
+          <div id="ocrProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #8b5cf6); transition: width 0.3s;"></div>
+        </div>
+      </div>
+
+      <!-- Result Area -->
+      <div id="resultArea" style="display: none; padding: 20px 0;">
+        <div style="font-size: 2rem; margin-bottom: 8px;">✅</div>
+        <h3 style="color: #0f172a; margin: 0 0 5px;">Plate Detected!</h3>
+        <p style="color: #64748b; font-size: 0.8rem; margin-bottom: 12px;">You can edit the plate below if needed before using it.</p>
+        <input id="detectedPlateInput" type="text" style="font-size: 1.5rem; font-weight: 900; color: #0f172a; background: #f1f5f9; padding: 12px 20px; border-radius: 12px; letter-spacing: 2px; width: 100%; border: 2px solid #e2e8f0; text-align: center; outline: none; margin-bottom: 8px; text-transform: uppercase;" />
+        <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 15px;">Raw OCR: <span id="rawOcrText" style="font-style: italic;"></span></div>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+          <button onclick="confirmPlate()" style="background: #3b82f6; color: #fff; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer;">Use This Plate</button>
+          <button onclick="retryAnpr()" style="background: #f1f5f9; color: #475569; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer;">Try Again</button>
+        </div>
+      </div>
+
+      <!-- No Plate Found -->
+      <div id="noResultArea" style="display: none; padding: 20px 0;">
+        <div style="font-size: 2.5rem; margin-bottom: 10px;">⚠️</div>
+        <h3 style="color: #0f172a; margin: 0 0 5px;">No Plate Detected</h3>
+        <p style="color: #64748b; font-size: 0.85rem; margin-bottom: 20px;">Try a clearer, well-lit image with the number plate visible.</p>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+          <button onclick="retryAnpr()" style="background: #3b82f6; color: #fff; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer;">Upload Another Image</button>
+          <button onclick="closeAnprModal()" style="background: #f1f5f9; color: #475569; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer;">Cancel</button>
+        </div>
+      </div>
+
+      <style>@keyframes spin { 100% { transform: rotate(360deg); } }</style>
+    </div>
+  </div>
+
+  <script>
+    let targetInputId = '';
+    let detectedPlateText = '';
+
+    function openAnprModal(inputId) {
+      targetInputId = inputId;
+      document.getElementById('anprModal').style.display = 'flex';
+      resetAnprModal();
+    }
+    function closeAnprModal() {
+      document.getElementById('anprModal').style.display = 'none';
+    }
+    function resetAnprModal() {
+      document.getElementById('uploadArea').style.display = 'block';
+      document.getElementById('previewArea').style.display = 'none';
+      document.getElementById('scanningArea').style.display = 'none';
+      document.getElementById('resultArea').style.display = 'none';
+      document.getElementById('noResultArea').style.display = 'none';
+      document.getElementById('anprFile').value = '';
+    }
+    function retryAnpr() { resetAnprModal(); }
+
+    // ─── Image Pre-Processing ────────────────────────────────────────────
+    function preprocessImage(imgElement) {
+      const canvas = document.createElement('canvas');
+      const scale = 3;
+      canvas.width  = imgElement.naturalWidth  * scale;
+      canvas.height = imgElement.naturalHeight * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      const contrast = 80;
+      const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+        const c = factor * (gray - 128) + 128;
+        const clamped = Math.max(0, Math.min(255, c));
+        data[i] = data[i+1] = data[i+2] = clamped;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      return canvas.toDataURL('image/png');
+    }
+
+    // ─── Plate Extraction ────────────────────────────────────────────────
+    function extractPlateFromText(rawText) {
+      const cleaned = rawText.replace(/[^A-Z0-9\s]/gi, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+      const corrected = cleaned
+        .replace(/\bO\b/g, '0')
+        .replace(/\bI\b/g, '1')
+        .replace(/\bS\b(\d)/g, '5$1');
+      const patterns = [
+        /\b([A-Z]{2}\s?\d{1,2}\s?[A-Z]{1,3}\s?\d{3,4})\b/,
+        /\b([A-Z]{2}\d{2}[A-Z]{1,2}\d{4})\b/,
+        /\b([A-Z]{2}\s?\d{1,2}\s?[A-Z]{1,2}\s?\d{3,4})\b/,
+      ];
+      for (const pattern of patterns) {
+        const match = corrected.match(pattern);
+        if (match) return match[1].replace(/\s+/g, ' ').trim();
+      }
+      const tokens = corrected.split(/\s+/);
+      const candidates = tokens.filter(t => /^[A-Z0-9]{6,12}$/.test(t));
+      if (candidates.length > 0) return candidates[0];
+      return null;
+    }
+
+    // ─── Main OCR Flow ───────────────────────────────────────────────────
+    async function startAnprScan() {
+      const file = document.getElementById('anprFile').files[0];
+      if (!file) return;
+
+      const imgEl = new Image();
+      imgEl.onload = () => {
+        document.getElementById('anprPreview').src = imgEl.src;
+        document.getElementById('previewArea').style.display = 'block';
+      };
+      imgEl.src = URL.createObjectURL(file);
+
+      document.getElementById('uploadArea').style.display = 'none';
+      document.getElementById('scanningArea').style.display = 'block';
+      document.getElementById('ocrProgressBar').style.width = '5%';
+      document.getElementById('ocrProgress').textContent = 'Pre-processing image...';
+
+      try {
+        await new Promise(res => { imgEl.complete ? res() : imgEl.addEventListener('load', res); });
+        const processedDataUrl = preprocessImage(imgEl);
+
+        document.getElementById('ocrProgress').textContent = 'Running OCR engine...';
+        document.getElementById('ocrProgressBar').style.width = '20%';
+
+        const result1 = await Tesseract.recognize(processedDataUrl, 'eng', {
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ',
+          tessedit_pageseg_mode: '7',
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              const pct = 20 + Math.round(m.progress * 35);
+              document.getElementById('ocrProgressBar').style.width = pct + '%';
+              document.getElementById('ocrProgress').textContent = `Pass 1/2 — ${pct}%`;
+            }
+          }
+        });
+
+        const result2 = await Tesseract.recognize(processedDataUrl, 'eng', {
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ',
+          tessedit_pageseg_mode: '6',
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              const pct = 55 + Math.round(m.progress * 40);
+              document.getElementById('ocrProgressBar').style.width = pct + '%';
+              document.getElementById('ocrProgress').textContent = `Pass 2/2 — ${pct}%`;
+            }
+          }
+        });
+
+        document.getElementById('ocrProgressBar').style.width = '100%';
+        const plate1 = extractPlateFromText(result1.data.text);
+        const plate2 = extractPlateFromText(result2.data.text);
+        const plate = plate1 || plate2;
+        const rawText = (result1.data.text + ' ' + result2.data.text).replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+
+        document.getElementById('scanningArea').style.display = 'none';
+
+        if (plate || rawText.trim().length > 2) {
+          detectedPlateText = plate || rawText.trim().substring(0, 15).toUpperCase();
+          document.getElementById('detectedPlateInput').value = detectedPlateText;
+          document.getElementById('rawOcrText').textContent = rawText.substring(0, 100);
+          document.getElementById('resultArea').style.display = 'block';
+        } else {
+          document.getElementById('noResultArea').style.display = 'block';
+        }
+      } catch (err) {
+        console.error('OCR Error:', err);
+        document.getElementById('scanningArea').style.display = 'none';
+        document.getElementById('noResultArea').style.display = 'block';
+      }
+    }
+
+    function confirmPlate() {
+      const val = document.getElementById('detectedPlateInput').value.trim().toUpperCase();
+      if (!val || !targetInputId) return;
+      document.getElementById(targetInputId).value = val;
+      closeAnprModal();
+      const input = document.getElementById(targetInputId);
+      input.style.backgroundColor = '#dcfce7';
+      input.style.transition = 'background-color 0.5s';
+      setTimeout(() => input.style.backgroundColor = 'transparent', 1500);
+    }
+  </script>
+</body>
+</html>

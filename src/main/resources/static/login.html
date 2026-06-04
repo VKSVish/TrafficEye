@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrafficEye — Login</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body>
+  <main class="auth-container">
+    <section class="auth-card">
+      <h1>TrafficEye — Login</h1>
+      <form id="loginForm">
+        <label for="loginBadge">Badge Number</label>
+        <input id="loginBadge" type="text" placeholder="Badge number" required />
+
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" placeholder="Password" required />
+
+        <button type="submit" class="btn primary">Login</button>
+      </form>
+
+      <p>Don't have an account? <a href="register.html">Register</a></p>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const badge = document.getElementById('loginBadge').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      
+      if (!badge || !password) {
+        alert('Please fill badge and password');
+        return;
+      }
+
+      console.log('Attempting login with badge:', badge);
+      
+      fetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ badgeNumber: badge, password })
+      })
+      .then(res => {
+        console.log('Login response status:', res.status);
+        if (!res.ok) {
+          return res.text().then(text => {
+            console.error('Login error response:', text);
+            throw new Error('Login failed: ' + text);
+          });
+        }
+        return res.json();
+      })
+      .then(data => {
+        console.log('Login response data:', data);
+        if (data && data.token) {
+          console.log('Token received, saving to localStorage');
+          localStorage.setItem('trafficeye_token', data.token);
+          if (data.username) localStorage.setItem('trafficeye_user', data.username);
+          console.log('Token saved, redirecting to dashboard');
+          window.location.href = '/dashboard.html';
+        } else {
+          console.error('No token in response:', data);
+          alert('Login failed: No token received from server');
+        }
+      })
+      .catch(err => {
+        console.error('Login error:', err);
+        alert('Login failed: ' + err.message);
+      });
+    });
+  </script>
+  <script src="ui.js"></script>
+</body>
+</html>

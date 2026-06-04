@@ -4,9 +4,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import com.trafficeye.model.Criminal;
-import com.trafficeye.repository.CriminalRepository;
+import com.trafficeye.model.Crime;
+import com.trafficeye.repository.CrimeRepository;
 import java.util.List;
+import java.util.Map;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
@@ -14,41 +15,50 @@ import java.util.List;
 public class CrimeController {
 
     @Autowired
-    CriminalRepository criminalRepository;
+    CrimeRepository crimeRepository;
 
     @PostMapping
     @PreAuthorize("hasRole('OFFICER') or hasRole('ADMIN')")
-    public Criminal addCriminal(@RequestBody Criminal criminal) {
-        return criminalRepository.save(criminal);
+    public Crime addCrime(@RequestBody Crime crime) {
+        return crimeRepository.save(crime);
     }
 
     @GetMapping
-    public List<Criminal> getAllCriminals() {
-        return criminalRepository.findAll();
+    public List<Crime> getAllCrimes() {
+        return crimeRepository.findAll();
     }
 
-    @GetMapping("/search")
-    public List<Criminal> searchCriminals(@RequestParam(required = false) String name,
-            @RequestParam(required = false) String license) {
-        if (license != null && !license.isEmpty()) {
-            return criminalRepository.findByDriverLicenseId(license);
-        } else if (name != null && !name.isEmpty()) {
-            return criminalRepository.findByNameContainingIgnoreCase(name);
-        } else {
-            return criminalRepository.findAll();
-        }
+    @GetMapping("/{id}")
+    public ResponseEntity<Crime> getCrimeById(@PathVariable Long id) {
+        return crimeRepository.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('OFFICER') or hasRole('ADMIN')")
-    public ResponseEntity<?> updateCriminal(@PathVariable Long id, @RequestBody Criminal details) {
-        return criminalRepository.findById(id).map(criminal -> {
-            criminal.setName(details.getName());
-            criminal.setStatus(details.getStatus());
-            criminal.setCrimeHistory(details.getCrimeHistory());
-            criminal.setAddress(details.getAddress());
-            criminalRepository.save(criminal);
-            return ResponseEntity.ok(criminal);
+    public ResponseEntity<Crime> updateCrime(@PathVariable Long id, @RequestBody Crime details) {
+        return crimeRepository.findById(id).map(crime -> {
+            crime.setVehicleNumber(details.getVehicleNumber());
+            crime.setCrimeType(details.getCrimeType());
+            crime.setDescription(details.getDescription());
+            crime.setLocation(details.getLocation());
+            crime.setDateTime(details.getDateTime());
+            crime.setCapturedBy(details.getCapturedBy());
+            crime.setEvidenceUrl(details.getEvidenceUrl());
+            crime.setStatus(details.getStatus());
+            crimeRepository.save(crime);
+            return ResponseEntity.ok(crime);
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('OFFICER') or hasRole('ADMIN')")
+    public ResponseEntity<Crime> updateCrimeStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        return crimeRepository.findById(id).map(crime -> {
+            crime.setStatus(payload.get("status"));
+            crimeRepository.save(crime);
+            return ResponseEntity.ok(crime);
         }).orElse(ResponseEntity.notFound().build());
     }
 }

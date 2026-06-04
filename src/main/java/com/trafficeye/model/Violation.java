@@ -28,6 +28,10 @@ public class Violation {
 
     private String evidenceUrl; // Path to image/video
 
+    private Double fineAmount;
+
+    private String cameraId;
+
     private String status; // PENDING, PAID, DISPUTED
 
     @ManyToOne

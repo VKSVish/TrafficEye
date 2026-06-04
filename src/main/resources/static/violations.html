@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrafficEye — Violations Management</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ui.css" />
+  <style>
+    /* Sidebar Basics */
+    .sidebar { position: fixed; left: 0; top: 60px; width: 220px; height: calc(100vh - 60px); background: linear-gradient(180deg, #243240, #2c3e50); padding-top: 20px; }
+    .sidebar ul { list-style: none; padding: 0; margin: 0; }
+    .sidebar li { padding: 12px 18px; }
+    .sidebar a { color: #cfe6fb; text-decoration: none; display: block; border-radius: 6px; padding: 8px 10px; transition: all 0.2s; }
+    .sidebar a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .sidebar a.active { background: #3498db; color: #fff; }
+    
+    /* Layout */
+    .main-content { margin-left: 220px; padding: 30px; background-color: #f4f7fb; min-height: 100vh; }
+    .header-area { margin-bottom: 25px; }
+    .header-area h1 { margin: 0; color: #2c3e50; font-size: 2.2rem; }
+    
+    /* Summary Cards */
+    .summaries { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+    .summary-card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); display: flex; flex-direction: column; position: relative; overflow: hidden; transition: 0.3s; }
+    .summary-card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+    .summary-card::before { content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 5px; background: #3498db; }
+    .summary-card.pending::before { background: #f39c12; }
+    .summary-card.fines::before { background: #e74c3c; }
+    .summary-card h3 { margin: 0; font-size: 2.2rem; color: #2c3e50; }
+    .summary-card p { margin: 5px 0 0; color: #7f8c8d; text-transform: uppercase; font-weight: 700; font-size: 0.8rem; }
+
+    /* Split Layout */
+    .split-layout { display: grid; grid-template-columns: 380px 1fr; gap: 30px; align-items: start; }
+    @media (max-width: 1100px) { .split-layout { grid-template-columns: 1fr; } }
+
+    /* Modern Form Card */
+    .form-card { background: #fff; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+    .form-card h2 { margin-top: 0; margin-bottom: 25px; color: #2c3e50; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    .input-group { margin-bottom: 20px; position: relative; }
+    .input-group label { display: block; font-size: 0.8rem; color: #7f8c8d; font-weight: 700; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .input-wrapper { display: flex; align-items: center; background: #f8f9fa; border: 1px solid #e0e6ed; border-radius: 10px; overflow: hidden; transition: 0.3s; }
+    .input-wrapper:focus-within { border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.1); background: #fff; }
+    .input-icon { padding: 12px 15px; color: #95a5a6; font-size: 1.2rem; background: transparent; display: flex; align-items: center; justify-content: center; width: 50px; }
+    .input-wrapper input, .input-wrapper select { border: none; padding: 12px 12px 12px 0; width: 100%; outline: none; background: transparent; font-size: 1rem; color: #2c3e50; font-weight: 500;}
+    .input-wrapper select { cursor: pointer; }
+    
+    .btn-submit { background: linear-gradient(135deg, #3498db, #2980b9); color: white; border: none; padding: 16px; border-radius: 10px; width: 100%; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); display: flex; align-items: center; justify-content: center; gap: 10px;}
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(52,152,219,0.4); }
+    .btn-submit:active { transform: translateY(1px); }
+
+    /* List Section & Filters */
+    .list-section { display: flex; flex-direction: column; gap: 20px; }
+    .filters-bar { display: flex; gap: 15px; background: #fff; padding: 15px 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); align-items: center; }
+    .search-input { flex: 1; padding: 12px 15px; border: 1px solid #e0e6ed; border-radius: 8px; outline: none; font-size: 1rem; transition: 0.3s;}
+    .search-input:focus { border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.1); }
+    .filter-select { padding: 12px; border: 1px solid #e0e6ed; border-radius: 8px; outline: none; background: #fff; cursor: pointer; font-size: 1rem; min-width: 160px;}
+
+    /* Cards Grid */
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .v-card { background: #fff; border-radius: 16px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.04); position: relative; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); border: 2px solid transparent; }
+    .v-card:hover { transform: translateY(-8px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); }
+    
+    .v-card.high-fine { border-color: rgba(231, 76, 60, 0.3); background: linear-gradient(to bottom right, #fff, #fffaf9); }
+    .v-card.high-fine::after { content: 'HIGH FINE'; position: absolute; top: -10px; right: 20px; background: #e74c3c; color: #fff; font-size: 0.65rem; padding: 5px 10px; border-radius: 12px; font-weight: bold; letter-spacing: 1px; box-shadow: 0 4px 10px rgba(231,76,60,0.3); }
+
+    .v-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+    .v-plate { font-size: 1.4rem; font-weight: 900; color: #2c3e50; letter-spacing: 1px; display: flex; align-items: center; gap: 10px;}
+    .v-type-icon { font-size: 1.8rem; background: #f4f7fb; width: 50px; height: 50px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+    .v-type-name { display: block; font-size: 0.85rem; color: #e67e22; font-weight: bold; text-transform: uppercase; margin-top: 5px;}
+
+    .v-details { display: grid; grid-template-columns: 24px 1fr; gap: 10px 15px; font-size: 0.95rem; color: #7f8c8d; margin-bottom: 20px; align-items: start;}
+    .v-details span { color: #34495e; font-weight: 500; line-height: 1.4;}
+    
+    .v-card-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 15px; border-top: 1px dashed #e0e6ed; }
+    .v-fine { font-size: 1.5rem; font-weight: 900; color: #2c3e50; display: flex; align-items: center; gap: 5px;}
+    .v-card.high-fine .v-fine { color: #e74c3c; }
+
+    /* Status Badge Select */
+    .status-badge { padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 800; border: none; outline: none; cursor: pointer; appearance: none; -webkit-appearance: none; text-align: center; text-transform: uppercase; letter-spacing: 1px; transition: 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.05);}
+    .status-badge:hover { transform: scale(1.05); }
+    .status-badge.PENDING { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+    .status-badge.PAID { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .status-badge.DISPUTED { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+  </style>
+</head>
+
+<body>
+  <nav class="topbar">
+    <div class="brand">🚔 TrafficEye</div>
+    <div class="nav-actions">
+      <span id="userBadge" style="color: #2c3e50; font-weight: 500;"></span>
+      <button class="btn" onclick="logout()" style="background: transparent; color: #34495e; border: 1px solid #34495e;">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar">
+    <ul>
+      <li><a href="dashboard.html">📊 Dashboard</a></li>
+      <li><a href="vehicles.html">🚗 Vehicles</a></li>
+      <li><a href="violations.html" class="active">⚠️ Violations</a></li>
+      <li><a href="crimes.html">🚨 Crimes</a></li>
+      <li><a href="reports.html">📋 Reports</a></li>
+    </ul>
+  </aside>
+
+  <main class="main-content">
+    <div class="header-area">
+      <h1>Violations Management</h1>
+    </div>
+
+    <!-- Mini Summary Cards -->
+    <div class="summaries">
+      <div class="summary-card">
+        <h3 id="sumTotal">0</h3>
+        <p>Total Violations</p>
+      </div>
+      <div class="summary-card pending">
+        <h3 id="sumPending">0</h3>
+        <p>Pending Cases</p>
+      </div>
+      <div class="summary-card fines">
+        <h3 id="sumFines">₹0</h3>
+        <p>Total Fines Imposed</p>
+      </div>
+    </div>
+
+    <!-- Split Layout -->
+    <div class="split-layout">
+      
+      <!-- Left: Modern Form Card -->
+      <div class="form-card">
+        <h2><span>📝</span> Record Violation</h2>
+        <form id="addViolationForm" onsubmit="addViolation(event)">
+          
+          <div class="input-group">
+            <label>Vehicle Number</label>
+            <div style="display: flex; gap: 10px;">
+              <div class="input-wrapper" style="flex: 1;">
+                <span class="input-icon">🚗</span>
+                <input type="text" id="violVehicleNumber" placeholder="e.g. UP32 AB 1234" required />
+              </div>
+              <button type="button" onclick="openAnprModal('violVehicleNumber')" style="background: #e0e7ff; color: #4338ca; border: none; border-radius: 10px; padding: 0 15px; cursor: pointer; font-weight: bold; transition: 0.3s; display: flex; align-items: center; gap: 5px;"><span style="font-size: 1.2rem;">🔍</span> AI Scan</button>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Violation Type</label>
+            <div class="input-wrapper">
+              <span class="input-icon">⚠️</span>
+              <select id="violType" required>
+                <option value="Over-speeding">Over-speeding</option>
+                <option value="Red light jump">Red light jump</option>
+                <option value="No helmet">No helmet</option>
+                <option value="Seatbelt violation">Seatbelt violation</option>
+                <option value="Wrong lane driving">Wrong lane driving</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Location</label>
+            <div class="input-wrapper">
+              <span class="input-icon">📍</span>
+              <input type="text" id="violLocation" placeholder="Street, Sector, or Landmark" required />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Fine Amount (₹)</label>
+            <div class="input-wrapper">
+              <span class="input-icon">💰</span>
+              <input type="number" id="violFine" step="0.01" placeholder="Amount in INR" required />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Description</label>
+            <div class="input-wrapper">
+              <span class="input-icon">📝</span>
+              <input type="text" id="violDescription" placeholder="Additional details..." required />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Camera ID (Optional)</label>
+            <div class="input-wrapper">
+              <span class="input-icon">📷</span>
+              <input type="text" id="violCamera" placeholder="e.g. CAM-104" />
+            </div>
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn-submit">
+            <span>➕ Add Violation Record</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Right: Violations List -->
+      <div class="list-section">
+        
+        <div class="filters-bar">
+          <input type="text" id="searchViolation" class="search-input" placeholder="Search by vehicle, type or location..." oninput="applyFilters()" />
+          <select id="filterType" class="filter-select" onchange="applyFilters()">
+            <option value="All">All Types</option>
+            <option value="Over-speeding">Over-speeding</option>
+            <option value="Red light jump">Red light jump</option>
+            <option value="No helmet">No helmet</option>
+            <option value="Seatbelt violation">Seatbelt violation</option>
+            <option value="Wrong lane driving">Wrong lane driving</option>
+            <option value="Other">Other</option>
+          </select>
+          <select id="filterStatus" class="filter-select" onchange="applyFilters()">
+            <option value="All">All Statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="PAID">Paid</option>
+            <option value="DISPUTED">Disputed</option>
+          </select>
+        </div>
+
+        <div id="violationsGrid" class="cards-grid">
+          <div style="padding: 40px; color: #7f8c8d; text-align: center; grid-column: 1 / -1;">Loading violations data...</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    let allViolations = [];
+
+    const token = localStorage.getItem('trafficeye_token');
+    if (!token) window.location.href = '/login.html';
+    
+    document.addEventListener('DOMContentLoaded', () => {
+      const user = localStorage.getItem('trafficeye_user');
+      if (user) document.getElementById('userBadge').textContent = user;
+      loadViolations();
+    });
+
+    function logout() {
+      localStorage.removeItem('trafficeye_token');
+      localStorage.removeItem('trafficeye_user');
+      window.location.href = '/login.html';
+    }
+    
+    async function addViolation(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.innerHTML = `<span>⏳ Processing...</span>`;
+      submitBtn.disabled = true;
+
+      const payload = {
+        type: document.getElementById('violType').value,
+        description: document.getElementById('violDescription').value,
+        location: document.getElementById('violLocation').value,
+        fineAmount: parseFloat(document.getElementById('violFine').value),
+        cameraId: document.getElementById('violCamera').value,
+        vehicle: {
+          licensePlate: document.getElementById('violVehicleNumber').value
+        }
+      };
+      
+      try {
+        const res = await fetch('/violations', {
+          method: 'POST',
+          headers: { 
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+        if(res.ok) {
+          document.getElementById('addViolationForm').reset();
+          await loadViolations();
+        } else {
+          alert('Failed to add violation');
+        }
+      } catch(err) {
+        console.error(err);
+        alert('Error adding violation');
+      } finally {
+        submitBtn.innerHTML = `<span>➕ Add Violation Record</span>`;
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function loadViolations() {
+      try {
+        const res = await fetch('/violations', { headers: { 'Authorization': 'Bearer ' + token } });
+        if (!res.ok) throw new Error('Failed to load');
+        allViolations = await res.json();
+        
+        // Update summaries
+        document.getElementById('sumTotal').textContent = allViolations.length;
+        document.getElementById('sumPending').textContent = allViolations.filter(v => v.status === 'PENDING').length;
+        
+        const totalFines = allViolations.reduce((sum, v) => sum + (v.fineAmount || 0), 0);
+        document.getElementById('sumFines').textContent = '₹' + totalFines.toLocaleString();
+
+        applyFilters();
+      } catch (e) {
+        console.error(e);
+        document.getElementById('violationsGrid').innerHTML = '<div style="color: #e74c3c; grid-column: 1/-1;">Error loading violations</div>';
+      }
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('searchViolation').value.trim().toLowerCase();
+      const type = document.getElementById('filterType').value;
+      const status = document.getElementById('filterStatus').value;
+
+      const filtered = allViolations.filter(v => {
+        const matchSearch = (v.vehicle?.licensePlate || '').toLowerCase().includes(q) 
+                         || (v.location || '').toLowerCase().includes(q)
+                         || (v.type || '').toLowerCase().includes(q);
+        const matchType = type === 'All' || v.type === type;
+        const matchStatus = status === 'All' || v.status === status;
+        return matchSearch && matchType && matchStatus;
+      });
+
+      renderCards(filtered.reverse()); // Show newest first
+    }
+
+    function renderCards(list) {
+      const grid = document.getElementById('violationsGrid');
+      if (list.length === 0) {
+        grid.innerHTML = '<div style="padding: 40px; color: #95a5a6; text-align: center; grid-column: 1 / -1; background:#fff; border-radius:12px;">No violations match your search criteria</div>';
+        return;
+      }
+
+      const iconMap = {
+        'No helmet': '🪖',
+        'Red light jump': '🚦',
+        'Over-speeding': '⚡',
+        'Seatbelt violation': '🚗',
+        'Wrong lane driving': '↩️'
+      };
+
+      const html = list.map(v => {
+        const isHighFine = v.fineAmount >= 1000;
+        const icon = iconMap[v.type] || '⚠️';
+        const dateStr = v.timestamp ? new Date(v.timestamp).toLocaleString() : 'N/A';
+        const statusVal = v.status || 'PENDING';
+
+        return `
+          <div class="v-card ${isHighFine ? 'high-fine' : ''}">
+            <div class="v-card-header">
+              <div class="v-plate">
+                <div class="v-type-icon">${icon}</div>
+                <div>
+                  ${v.vehicle ? v.vehicle.licensePlate : 'Unknown'}
+                  <span class="v-type-name">${v.type || ''}</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="v-details">
+              <div>📍</div> <span>${v.location || 'Unknown'}</span>
+              <div>🕒</div> <span>${dateStr}</span>
+              <div>📝</div> <span>${v.description || '-'}</span>
+              ${v.cameraId ? `<div>📷</div> <span>Cam: ${v.cameraId}</span>` : ''}
+            </div>
+
+            <div class="v-card-footer">
+              <div class="v-fine">₹${v.fineAmount || 0}</div>
+              <select class="status-badge ${statusVal}" onchange="updateViolationStatus(${v.id}, this.value, this)">
+                <option value="PENDING" ${statusVal === 'PENDING' ? 'selected' : ''}>PENDING</option>
+                <option value="PAID" ${statusVal === 'PAID' ? 'selected' : ''}>PAID</option>
+                <option value="DISPUTED" ${statusVal === 'DISPUTED' ? 'selected' : ''}>DISPUTED</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+      
+      grid.innerHTML = html;
+    }
+
+    async function updateViolationStatus(id, newStatus, selectElement) {
+      try {
+        const res = await fetch('/violations/' + id + '/status', {
+          method: 'PUT',
+          headers: { 
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ status: newStatus })
+        });
+        if(res.ok) {
+          // Update the class of the select element to change its color immediately
+          selectElement.className = `status-badge ${newStatus}`;
+          
+          // Background update of arrays
+          const viol = allViolations.find(v => v.id === id);
+          if (viol) viol.status = newStatus;
+          
+          // Update Pending Cases Summary
+          document.getElementById('sumPending').textContent = allViolations.filter(v => v.status === 'PENDING').length;
+        } else {
+          alert('Failed to update status');
+          loadViolations(); // reset
+        }
+      } catch(e) {
+        console.error(e);
+        alert('Error updating status');
+        loadViolations();
+      }
+    }
+  </script>
+  <!-- Tesseract.js OCR library -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- ANPR AI Modal -->
+  <div id="anprModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15,23,42,0.8); z-index: 9999; backdrop-filter: blur(5px); justify-content: center; align-items: center;">
+    <div style="background: #fff; width: 90%; max-width: 520px; border-radius: 20px; padding: 30px; box-shadow: 0 25px 50px rgba(0,0,0,0.25); position: relative; text-align: center;">
+      <span onclick="closeAnprModal()" style="position: absolute; right: 20px; top: 20px; cursor: pointer; font-size: 1.5rem; color: #94a3b8;">&times;</span>
+      <h2 style="margin-top: 0; color: #0f172a; font-size: 1.5rem;">🔍 AI Number Plate Scanner</h2>
+      <p style="color: #64748b; font-size: 0.9rem; margin-bottom: 25px;">Upload an image of the vehicle/plate and the AI will read the number plate for you.</p>
+
+      <!-- Upload Area -->
+      <div id="uploadArea" style="border: 2px dashed #cbd5e1; border-radius: 15px; padding: 40px 20px; background: #f8fafc; cursor: pointer; transition: 0.3s;" onclick="document.getElementById('anprFile').click()">
+        <div style="font-size: 3rem; margin-bottom: 10px;">📸</div>
+        <div style="color: #3b82f6; font-weight: bold; font-size: 1.1rem;">Click to upload image</div>
+        <div style="color: #94a3b8; font-size: 0.8rem; margin-top: 5px;">JPG, PNG, WEBP supported</div>
+        <input type="file" id="anprFile" style="display: none;" accept="image/*" onchange="startAnprScan()">
+      </div>
+
+      <!-- Image Preview -->
+      <div id="previewArea" style="display: none; margin-top: 15px;">
+        <img id="anprPreview" style="max-width: 100%; max-height: 200px; border-radius: 10px; border: 2px solid #e2e8f0;" />
+      </div>
+
+      <!-- Scanning Progress -->
+      <div id="scanningArea" style="display: none; padding: 20px 0;">
+        <div style="width: 56px; height: 56px; border: 4px solid #e2e8f0; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px;"></div>
+        <h3 style="color: #0f172a; margin: 0 0 5px;">Scanning with Tesseract OCR...</h3>
+        <div id="ocrProgress" style="color: #64748b; font-size: 0.85rem; margin-top: 5px;">Initializing...</div>
+        <div style="background: #e2e8f0; border-radius: 8px; margin-top: 12px; height: 6px; overflow: hidden;">
+          <div id="ocrProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #8b5cf6); transition: width 0.3s;"></div>
+        </div>
+      </div>
+
+      <!-- Result Area -->
+      <div id="resultArea" style="display: none; padding: 20px 0;">
+        <div style="font-size: 2rem; margin-bottom: 8px;">✅</div>
+        <h3 style="color: #0f172a; margin: 0 0 5px;">Plate Detected!</h3>
+        <p style="color: #64748b; font-size: 0.8rem; margin-bottom: 12px;">You can edit the plate below if needed before using it.</p>
+        <input id="detectedPlateInput" type="text" style="font-size: 1.5rem; font-weight: 900; color: #0f172a; background: #f1f5f9; padding: 12px 20px; border-radius: 12px; letter-spacing: 2px; width: 100%; border: 2px solid #e2e8f0; text-align: center; outline: none; margin-bottom: 8px; text-transform: uppercase;" />
+        <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 15px;">Raw OCR: <span id="rawOcrText" style="font-style: italic;"></span></div>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+          <button onclick="confirmPlate()" style="background: #3b82f6; color: #fff; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer; transition: 0.3s;">Use This Plate</button>
+          <button onclick="retryAnpr()" style="background: #f1f5f9; color: #475569; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer; transition: 0.3s;">Try Again</button>
+        </div>
+      </div>
+
+      <!-- No Plate Found -->
+      <div id="noResultArea" style="display: none; padding: 20px 0;">
+        <div style="font-size: 2.5rem; margin-bottom: 10px;">⚠️</div>
+        <h3 style="color: #0f172a; margin: 0 0 5px;">No Plate Detected</h3>
+        <p style="color: #64748b; font-size: 0.85rem; margin-bottom: 20px;">Try a clearer, well-lit image with the number plate visible.</p>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+          <button onclick="retryAnpr()" style="background: #3b82f6; color: #fff; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer;">Upload Another Image</button>
+          <button onclick="closeAnprModal()" style="background: #f1f5f9; color: #475569; border: none; padding: 12px 25px; border-radius: 10px; font-weight: bold; cursor: pointer;">Cancel</button>
+        </div>
+      </div>
+
+      <style>@keyframes spin { 100% { transform: rotate(360deg); } }</style>
+    </div>
+  </div>
+
+  <script>
+    let targetInputId = '';
+    let detectedPlateText = '';
+
+    function openAnprModal(inputId) {
+      targetInputId = inputId;
+      document.getElementById('anprModal').style.display = 'flex';
+      resetAnprModal();
+    }
+    function closeAnprModal() {
+      document.getElementById('anprModal').style.display = 'none';
+    }
+    function resetAnprModal() {
+      document.getElementById('uploadArea').style.display = 'block';
+      document.getElementById('previewArea').style.display = 'none';
+      document.getElementById('scanningArea').style.display = 'none';
+      document.getElementById('resultArea').style.display = 'none';
+      document.getElementById('noResultArea').style.display = 'none';
+      document.getElementById('anprFile').value = '';
+    }
+    function retryAnpr() { resetAnprModal(); }
+
+    // ─── Image Pre-Processing ────────────────────────────────────────────────────
+    // Convert image to high-contrast grayscale via Canvas before OCR.
+    // This dramatically improves Tesseract accuracy on license plates.
+    function preprocessImage(imgElement) {
+      const canvas = document.createElement('canvas');
+      // Scale up to 3x for better OCR resolution
+      const scale = 3;
+      canvas.width  = imgElement.naturalWidth  * scale;
+      canvas.height = imgElement.naturalHeight * scale;
+      const ctx = canvas.getContext('2d');
+
+      // Draw scaled image
+      ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
+
+      // Get pixel data and apply grayscale + contrast boost
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      const contrast = 80; // contrast boost factor (0–100+)
+      const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+
+      for (let i = 0; i < data.length; i += 4) {
+        // Grayscale
+        const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+        // Contrast
+        const c = factor * (gray - 128) + 128;
+        const clamped = Math.max(0, Math.min(255, c));
+        data[i] = data[i+1] = data[i+2] = clamped;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      return canvas.toDataURL('image/png');
+    }
+
+    // ─── Plate Extraction from OCR text ──────────────────────────────────────────
+    function extractPlateFromText(rawText) {
+      // Remove all characters that can never appear on an Indian plate
+      const cleaned = rawText.replace(/[^A-Z0-9\s]/gi, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+
+      // Common OCR misread corrections
+      const corrected = cleaned
+        .replace(/\bO\b/g, '0')  // standalone O → 0
+        .replace(/\bI\b/g, '1')  // standalone I → 1
+        .replace(/\bS\b(\d)/g, '5$1'); // S before digit → 5
+
+      // Priority ordered patterns (most specific first)
+      const patterns = [
+        /\b([A-Z]{2}\s?\d{1,2}\s?[A-Z]{1,3}\s?\d{3,4})\b/,  // UP 32 AB 1234
+        /\b([A-Z]{2}\d{2}[A-Z]{1,2}\d{4})\b/,                 // UP32AB1234 no spaces
+        /\b([A-Z]{2}\s?\d{1,2}\s?[A-Z]{1,2}\s?\d{3,4})\b/,   // relaxed
+      ];
+
+      for (const pattern of patterns) {
+        const match = corrected.match(pattern);
+        if (match) return match[1].replace(/\s+/g, ' ').trim();
+      }
+
+      // Last resort: best 6-12 char alphanumeric token
+      const tokens = corrected.split(/\s+/);
+      const candidates = tokens.filter(t => /^[A-Z0-9]{6,12}$/.test(t));
+      if (candidates.length > 0) return candidates[0];
+      return null;
+    }
+
+    // ─── Main OCR Flow ───────────────────────────────────────────────────────────
+    async function startAnprScan() {
+      const file = document.getElementById('anprFile').files[0];
+      if (!file) return;
+
+      // Show preview
+      const imgEl = new Image();
+      imgEl.onload = () => {
+        document.getElementById('anprPreview').src = imgEl.src;
+        document.getElementById('previewArea').style.display = 'block';
+      };
+      imgEl.src = URL.createObjectURL(file);
+
+      // Switch to scanning state
+      document.getElementById('uploadArea').style.display = 'none';
+      document.getElementById('scanningArea').style.display = 'block';
+      document.getElementById('ocrProgressBar').style.width = '5%';
+      document.getElementById('ocrProgress').textContent = 'Pre-processing image...';
+
+      try {
+        // Wait for image to load, then preprocess
+        await new Promise(res => { imgEl.complete ? res() : imgEl.addEventListener('load', res); });
+        const processedDataUrl = preprocessImage(imgEl);
+
+        document.getElementById('ocrProgress').textContent = 'Running OCR engine...';
+        document.getElementById('ocrProgressBar').style.width = '20%';
+
+        // ── Pass 1: PSM 7 (single text line) with whitelist ──────────────────
+        const result1 = await Tesseract.recognize(processedDataUrl, 'eng', {
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ',
+          tessedit_pageseg_mode: '7',
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              const pct = 20 + Math.round(m.progress * 35);
+              document.getElementById('ocrProgressBar').style.width = pct + '%';
+              document.getElementById('ocrProgress').textContent = `Pass 1/2 — ${pct}%`;
+            }
+          }
+        });
+
+        // ── Pass 2: PSM 6 (block of text) with whitelist ─────────────────────
+        const result2 = await Tesseract.recognize(processedDataUrl, 'eng', {
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ',
+          tessedit_pageseg_mode: '6',
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              const pct = 55 + Math.round(m.progress * 40);
+              document.getElementById('ocrProgressBar').style.width = pct + '%';
+              document.getElementById('ocrProgress').textContent = `Pass 2/2 — ${pct}%`;
+            }
+          }
+        });
+
+        document.getElementById('ocrProgressBar').style.width = '100%';
+        document.getElementById('ocrProgress').textContent = 'Extracting plate number...';
+
+        // Try both results, pick the one that matches a plate pattern
+        const plate1 = extractPlateFromText(result1.data.text);
+        const plate2 = extractPlateFromText(result2.data.text);
+        const plate = plate1 || plate2;
+        const rawText = (result1.data.text + ' ' + result2.data.text).replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+
+        document.getElementById('scanningArea').style.display = 'none';
+
+        if (plate || rawText.trim().length > 2) {
+          detectedPlateText = plate || rawText.trim().substring(0, 15).toUpperCase();
+          document.getElementById('detectedPlateInput').value = detectedPlateText;
+          document.getElementById('rawOcrText').textContent = rawText.substring(0, 100);
+          document.getElementById('resultArea').style.display = 'block';
+        } else {
+          document.getElementById('noResultArea').style.display = 'block';
+        }
+      } catch (err) {
+        console.error('OCR Error:', err);
+        document.getElementById('scanningArea').style.display = 'none';
+        document.getElementById('noResultArea').style.display = 'block';
+      }
+    }
+
+    function confirmPlate() {
+      const val = document.getElementById('detectedPlateInput').value.trim().toUpperCase();
+      if (!val || !targetInputId) return;
+      document.getElementById(targetInputId).value = val;
+      closeAnprModal();
+      const input = document.getElementById(targetInputId);
+      input.style.backgroundColor = '#dcfce7';
+      input.style.transition = 'background-color 0.5s';
+      setTimeout(() => input.style.backgroundColor = 'transparent', 1500);
+    }
+  </script>
+</body>
+</html>

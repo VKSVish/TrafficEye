@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrafficEye — Reports & Analytics</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ui.css" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .sidebar { position: fixed; left: 0; top: 60px; width: 220px; height: calc(100vh - 60px); background: linear-gradient(180deg, #243240, #2c3e50); padding-top: 20px; z-index: 100; }
+    .sidebar ul { list-style: none; padding: 0; margin: 0; }
+    .sidebar li { padding: 12px 18px; }
+    .sidebar a { color: #cfe6fb; text-decoration: none; display: block; border-radius: 6px; padding: 8px 10px; transition: all 0.2s; }
+    .sidebar a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .sidebar a.active { background: #3498db; color: #fff; }
+    
+    .main-content { margin-left: 220px; padding: 30px; background-color: #f4f7fb; min-height: calc(100vh - 60px); }
+    
+    .filter-section { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .filter-select { padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 16px; outline: none; }
+    
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .stat-card { background: #fff; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-top: 5px solid #3498db; }
+    .stat-card.crimes { border-top-color: #e74c3c; }
+    .stat-card.fines { border-top-color: #2ecc71; }
+    .stat-card.pending { border-top-color: #f39c12; }
+    .stat-card h3 { margin: 0; font-size: 14px; color: #7f8c8d; text-transform: uppercase; letter-spacing: 1px; }
+    .stat-card .number { font-size: 32px; font-weight: bold; color: #2c3e50; margin-top: 10px; }
+    
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+    .chart-container { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+    .chart-container.full-width { grid-column: span 2; }
+    .chart-wrapper { position: relative; height: 250px; width: 100%; }
+    
+    .tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .table-container { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); height: 350px; overflow-y: auto;}
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #f0f2f6; }
+    th { background: #f8fafc; color: #475569; font-weight: 600; position: sticky; top: 0; }
+  </style>
+</head>
+
+<body>
+  <nav class="topbar">
+    <div class="brand">🚔 TrafficEye</div>
+    <div class="nav-actions">
+      <span id="userBadge" style="color: #2c3e50; font-weight: 500;"></span>
+      <button class="btn" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar">
+    <ul>
+      <li><a href="dashboard.html">📊 Dashboard</a></li>
+      <li><a href="vehicles.html">🚗 Vehicles</a></li>
+      <li><a href="violations.html">⚠️ Violations</a></li>
+      <li><a href="crimes.html">🚨 Crimes</a></li>
+      <li><a href="reports.html" class="active">📋 Reports</a></li>
+    </ul>
+  </aside>
+
+  <main class="main-content">
+    <div class="filter-section">
+      <h1 style="margin:0;">Reports & Analytics</h1>
+      <select id="dateFilter" class="filter-select" onchange="applyFilters()">
+        <option value="all">All Time</option>
+        <option value="today">Today</option>
+        <option value="7days">Last 7 Days</option>
+        <option value="30days">Last 30 Days</option>
+      </select>
+    </div>
+
+    <!-- Summary Dashboard -->
+    <div class="stats-grid">
+      <div class="stat-card crimes">
+        <h3>Total Crimes 🚨</h3>
+        <div class="number" id="statCrimes">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Total Violations ⚠️</h3>
+        <div class="number" id="statViolations">0</div>
+      </div>
+      <div class="stat-card fines">
+        <h3>Total Fines Collected 💰</h3>
+        <div class="number" id="statFines">₹0</div>
+      </div>
+      <div class="stat-card pending">
+        <h3>Pending Cases ⏳</h3>
+        <div class="number" id="statPending">0</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-container full-width">
+        <h3 style="margin-top:0;">📉 Crimes & Violations Over Time</h3>
+        <div class="chart-wrapper"><canvas id="timelineChart"></canvas></div>
+      </div>
+      <div class="chart-container">
+        <h3 style="margin-top:0;">📊 Violation Types</h3>
+        <div class="chart-wrapper"><canvas id="typeChart"></canvas></div>
+      </div>
+      <div class="chart-container">
+        <h3 style="margin-top:0;">🥧 Fine Distribution (Status)</h3>
+        <div class="chart-wrapper"><canvas id="statusChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Tables -->
+    <div class="tables-grid">
+      <div class="table-container">
+        <h3 style="margin-top:0;">🚗 Top Vehicles (Violations)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Vehicle Number</th>
+              <th>Violations</th>
+              <th>Total Fine</th>
+            </tr>
+          </thead>
+          <tbody id="vehicleTableBody">
+          </tbody>
+        </table>
+      </div>
+      <div class="table-container">
+        <h3 style="margin-top:0;">📍 High-Risk Locations</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Location</th>
+              <th>Incidents (Crimes + Violations)</th>
+            </tr>
+          </thead>
+          <tbody id="locationTableBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    let allCrimes = [];
+    let allViolations = [];
+    let charts = {};
+
+    document.addEventListener('DOMContentLoaded', function () {
+      const token = localStorage.getItem('trafficeye_token');
+      if (!token) {
+        window.location.href = '/login.html';
+        return;
+      }
+      const user = localStorage.getItem('trafficeye_user');
+      if (user) document.getElementById('userBadge').textContent = user;
+      
+      loadData();
+    });
+
+    function logout() {
+      localStorage.removeItem('trafficeye_token');
+      localStorage.removeItem('trafficeye_user');
+      window.location.href = '/login.html';
+    }
+
+    async function loadData() {
+      try {
+        const token = localStorage.getItem('trafficeye_token');
+        const headers = { 'Authorization': 'Bearer ' + token };
+        
+        const [crimesRes, violRes] = await Promise.all([
+          fetch('/crime', { headers }),
+          fetch('/violations', { headers })
+        ]);
+
+        if(crimesRes.ok) allCrimes = await crimesRes.json();
+        if(violRes.ok) allViolations = await violRes.json();
+        
+        applyFilters();
+      } catch(e) {
+        console.error("Error loading report data", e);
+      }
+    }
+
+    function applyFilters() {
+      const filter = document.getElementById('dateFilter').value;
+      const now = new Date();
+      let cutoff = null;
+
+      if (filter === 'today') {
+        cutoff = new Date();
+        cutoff.setHours(0,0,0,0);
+      } else if (filter === '7days') {
+        cutoff = new Date();
+        cutoff.setDate(now.getDate() - 7);
+      } else if (filter === '30days') {
+        cutoff = new Date();
+        cutoff.setDate(now.getDate() - 30);
+      }
+
+      const filteredCrimes = allCrimes.filter(c => {
+        if (!cutoff || !c.dateTime) return true;
+        return new Date(c.dateTime) >= cutoff;
+      });
+
+      const filteredViolations = allViolations.filter(v => {
+        if (!cutoff || !v.timestamp) return true;
+        return new Date(v.timestamp) >= cutoff;
+      });
+
+      updateStats(filteredCrimes, filteredViolations);
+      renderCharts(filteredCrimes, filteredViolations);
+      renderTables(filteredCrimes, filteredViolations);
+    }
+
+    function updateStats(crimes, violations) {
+      document.getElementById('statCrimes').innerText = crimes.length;
+      document.getElementById('statViolations').innerText = violations.length;
+      
+      let collected = 0;
+      let pendingCount = 0;
+      
+      violations.forEach(v => {
+        const status = (v.status || '').toLowerCase();
+        if (status === 'paid' && v.fineAmount) {
+          collected += v.fineAmount;
+        }
+        if (status === 'pending') pendingCount++;
+      });
+      
+      crimes.forEach(c => {
+        const status = (c.status || '').toLowerCase();
+        if (status === 'pending' || status === 'investigating') pendingCount++;
+      });
+      
+      document.getElementById('statFines').innerText = '₹' + collected.toFixed(2);
+      document.getElementById('statPending').innerText = pendingCount;
+    }
+
+    function renderCharts(crimes, violations) {
+      // 1. Timeline Chart (Group by Date)
+      const datesMap = {};
+      const addDate = (dateStr, type) => {
+        if(!dateStr) return;
+        const d = dateStr.split('T')[0];
+        if(!datesMap[d]) datesMap[d] = { crimes: 0, violations: 0 };
+        datesMap[d][type]++;
+      };
+      
+      crimes.forEach(c => addDate(c.dateTime, 'crimes'));
+      violations.forEach(v => addDate(v.timestamp, 'violations'));
+      
+      const sortedDates = Object.keys(datesMap).sort();
+      
+      if(charts.timeline) charts.timeline.destroy();
+      const ctxTimeline = document.getElementById('timelineChart').getContext('2d');
+      charts.timeline = new Chart(ctxTimeline, {
+        type: 'line',
+        data: {
+          labels: sortedDates,
+          datasets: [
+            { label: 'Crimes', data: sortedDates.map(d => datesMap[d].crimes), borderColor: '#e74c3c', tension: 0.1, fill: false },
+            { label: 'Violations', data: sortedDates.map(d => datesMap[d].violations), borderColor: '#3498db', tension: 0.1, fill: false }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      // 2. Violation Types Chart
+      const typesMap = {};
+      violations.forEach(v => {
+        const t = v.type || 'Unknown';
+        typesMap[t] = (typesMap[t] || 0) + 1;
+      });
+      
+      if(charts.type) charts.type.destroy();
+      const ctxType = document.getElementById('typeChart').getContext('2d');
+      charts.type = new Chart(ctxType, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(typesMap),
+          datasets: [{
+            label: 'Violations',
+            data: Object.values(typesMap),
+            backgroundColor: '#9b59b6'
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      // 3. Fine Distribution
+      let paid = 0, unpaid = 0;
+      violations.forEach(v => {
+        if(v.fineAmount) {
+          if((v.status || '').toLowerCase() === 'paid') paid += v.fineAmount;
+          else unpaid += v.fineAmount;
+        }
+      });
+      
+      if(charts.status) charts.status.destroy();
+      const ctxStatus = document.getElementById('statusChart').getContext('2d');
+      charts.status = new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+          labels: ['Paid', 'Unpaid'],
+          datasets: [{
+            data: [paid, unpaid],
+            backgroundColor: ['#2ecc71', '#e74c3c']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderTables(crimes, violations) {
+      // Vehicle Offenders
+      const vehMap = {};
+      violations.forEach(v => {
+        const plate = v.vehicle ? v.vehicle.licensePlate : null;
+        if(plate) {
+          if(!vehMap[plate]) vehMap[plate] = { count: 0, fines: 0 };
+          vehMap[plate].count++;
+          if(v.fineAmount) vehMap[plate].fines += v.fineAmount;
+        }
+      });
+      
+      const topVehicles = Object.keys(vehMap)
+        .map(p => ({ plate: p, count: vehMap[p].count, fines: vehMap[p].fines }))
+        .sort((a,b) => b.count - a.count)
+        .slice(0, 5);
+        
+      document.getElementById('vehicleTableBody').innerHTML = topVehicles.map(v => `
+        <tr><td>${v.plate}</td><td>${v.count}</td><td>₹${v.fines.toFixed(2)}</td></tr>
+      `).join('') || '<tr><td colspan="3">No data available</td></tr>';
+
+      // Location Stats
+      const locMap = {};
+      const addLoc = (loc) => {
+        if(loc) locMap[loc] = (locMap[loc] || 0) + 1;
+      };
+      
+      crimes.forEach(c => addLoc(c.location));
+      violations.forEach(v => addLoc(v.location));
+      
+      const topLocations = Object.keys(locMap)
+        .map(l => ({ loc: l, count: locMap[l] }))
+        .sort((a,b) => b.count - a.count)
+        .slice(0, 10);
+        
+      document.getElementById('locationTableBody').innerHTML = topLocations.map(l => `
+        <tr><td>${l.loc}</td><td>${l.count}</td></tr>
+      `).join('') || '<tr><td colspan="2">No data available</td></tr>';
+    }
+  </script>
+</body>
+</html>
